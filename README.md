@@ -60,7 +60,7 @@ Your own layout stays as it is. Press `ctrl-shift-l` to switch back.
 
 ## Scope, loading and errors
 
-- A **play/pause** button beside the tabs cycles SESSION, LAST TURN and COST every 8 s; a click on a
+- A **play/pause** button (top right, beside the info icon) cycles SESSION, LAST TURN and COST every 8 s; a click on a
   tab while it plays shows that tab for a full turn of the timer.
 - A **SCOPE** row at the bottom of the summary picks the agents shown, in both the Metrics and the Flow tabs (one shared switch, the Flow tab has its own row of buttons): **SPACE** (the shown space, the
   default), **PROJECT** (every agent, in any space, whose folder is the focused terminal's)

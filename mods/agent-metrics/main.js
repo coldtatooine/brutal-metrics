@@ -190,6 +190,9 @@ export default class AgentMetrics extends View {
         .when(lines.length > MAXL, (el) => el.child(div().text_size(9.5).font_family(MONO).text_color(t.dim).child(`+${lines.length - MAXL} more`)));
       return HoverCard.new(id).open_delay(250).trigger(trigger).content(card);
     };
+    // A round icon button: 18px circle, 2px ink border, filled when `on`.
+    const circle = (id, on) => div().id(id).flex_none().w(18).h(18).flex().items_center().justify_center().cursor_pointer()
+      .rounded_full().border(2).border_color(fg).bg(on ? fg : "#00000000").text_color(on ? bg : fg);
     // Compact stat cell: value over label, centered, thin rule on the right. `warn` tints the value;
     // `lines` (optional) are what its hover card lists.
     const cell = (value, label, last, warn, lines) => {
@@ -207,34 +210,36 @@ export default class AgentMetrics extends View {
         .when(hot, (el) => el.child(div().px(6).bg(fg).text_size(11).font_family(MONO).font_black().text_color(bg).loop("opacity", { from: 0.25, to: 1, period: 650 }).child(`${needs} NEEDS YOU`)))
         .when(!hot && waiting > 0, (el) => el.child(div().px(6).border(2).border_color(fg).text_size(11).font_family(MONO).font_black().text_color(fg).loop("opacity", { from: 0.4, to: 1, period: 1500 }).child(`${waiting} WAITING`)))
         // Accounts: shown on hover only, so a screenshot of the panel carries no email.
-        .child(hov("hov-accounts", div().id("accounts-info").flex_none().w(16).h(16).flex().items_center().justify_center().cursor_pointer().text_color(fg)
-          .child(svg("mods/agent-metrics/info.svg").size(14)), accounts.length > 1 ? `${accounts.length} ACCOUNTS` : "ACCOUNT",
-          (accounts.length ? accounts : [{ name: "?", n: 0 }]).map((x) => [x.name, [x.org, x.n ? `×${x.n}` : null].filter(Boolean).join(" ")]))))
-      .child(h_flex().px(10).pt(6).pb(2).gap(6)
-        .children([["total", "SESSION"], ["turn", "LAST TURN"], ["cost", "COST"]].map(([k, label]) => {
-          const on = this.view === k;
-          return div().id(`view-${k}`).flex_1().h(18).flex().items_center().justify_center().cursor_pointer()
-            .text_size(10).font_family(MONO).font_black().border(2).border_color(fg)
-            .bg(on ? fg : "#00000000").text_color(on ? bg : fg)
-            .tooltip(k === "turn" ? "Tokens and cache since the last prompt" : k === "cost" ? "Estimated API-equivalent cost of the whole session" : "Tokens and cache of the whole session")
-            .on_click((_e, cx) => { cx.stop_propagation(); this.view = k; this.autoAt = Date.now(); cx.notify(); })
-            .child(label);
-        }))
+        // Round icon buttons: info (hover) | play/pause (click), one visual pattern.
+        .child(hov("hov-accounts", circle("accounts-info", false).child(svg("mods/agent-metrics/info.svg").size(10)), accounts.length > 1 ? `${accounts.length} ACCOUNTS` : "ACCOUNT",
+          (accounts.length ? accounts : [{ name: "?", n: 0 }]).map((x) => [x.name, [x.org, x.n ? `×${x.n}` : null].filter(Boolean).join(" ")])))
+        .child(div().flex_none().w(2).h(14).bg(fg))
         // Play/pause: cycles SESSION > LAST TURN > COST on a timer.
-        .child(div().id("view-auto").flex_none().w(22).h(18).flex().items_center().justify_center().cursor_pointer()
-          .border(2).border_color(fg).bg(this.auto ? fg : "#00000000").text_color(this.auto ? bg : fg)
+        .child(circle("view-auto", this.auto)
           .tooltip(this.auto ? "Pause: stop cycling the tabs" : `Play: cycle SESSION, LAST TURN and COST every ${AUTO_MS / 1000}s`)
           .on_click((_e, cx) => { cx.stop_propagation(); this.auto = !this.auto; this.autoAt = Date.now(); cx.notify(); })
-          .child(svg(this.auto ? "mods/agent-metrics/pause.svg" : "mods/agent-metrics/play.svg").size(10))))
-      // Headline: the one big figure (tokens, or cost in the COST tab), centered, never cut: it shrinks with its length.
-      .child((() => {
-        const txt = loading ? "…" : this.view === "cost" ? moneyOf(totalUsd, totalEst) : fmt(totalTok);
-        const size = txt.length <= 5 ? 42 : txt.length <= 7 ? 34 : txt.length <= 9 ? 28 : 22;
-        const fig = v_flex().id("tokens-total").w_full().px(10).py(2).items_center().justify_center()
-          .child(div().text_size(size).font_family(MONO).font_black().text_color(fg).child(txt))
-          .child(div().text_size(9).font_family(MONO).font_bold().text_color(fg).child(this.view === "cost" ? "EST. COST" : "TOKENS"));
-        return div().w_full().child(hov("hov-figure", fig, this.view === "cost" ? "COST BY AGENT" : "TOKENS BY AGENT", tips.figure));
-      })())
+          .child(svg(this.auto ? "mods/agent-metrics/pause.svg" : "mods/agent-metrics/play.svg").size(8))))
+      // Views on the left, stacked (SESSION, LAST TURN, COST); the one big figure on the right, centered,
+      // never cut: it shrinks with its length. Saves a row of height.
+      .child(h_flex().px(10).pt(6).pb(4).gap(10).items_center()
+        .child(v_flex().flex_none().w(86).gap(4)
+          .children([["total", "SESSION"], ["turn", "LAST TURN"], ["cost", "COST"]].map(([k, label]) => {
+            const on = this.view === k;
+            return div().id(`view-${k}`).w_full().h(18).flex().items_center().justify_center().cursor_pointer()
+              .text_size(10).font_family(MONO).font_black().border(2).border_color(fg)
+              .bg(on ? fg : "#00000000").text_color(on ? bg : fg)
+              .tooltip(k === "turn" ? "Tokens and cache since the last prompt" : k === "cost" ? "Estimated API-equivalent cost of the whole session" : "Tokens and cache of the whole session")
+              .on_click((_e, cx) => { cx.stop_propagation(); this.view = k; this.autoAt = Date.now(); cx.notify(); })
+              .child(label);
+          })))
+        .child((() => {
+          const txt = loading ? "…" : this.view === "cost" ? moneyOf(totalUsd, totalEst) : fmt(totalTok);
+          const size = txt.length <= 5 ? 42 : txt.length <= 7 ? 34 : txt.length <= 9 ? 28 : 22;
+          const fig = v_flex().id("tokens-total").w_full().py(2).items_center().justify_center()
+            .child(div().text_size(size).line_height(1).font_family(MONO).font_black().text_color(fg).child(txt))
+            .child(div().mt(3).text_size(9).line_height(1).font_family(MONO).font_bold().text_color(fg).child(this.view === "cost" ? "EST. COST" : "TOKENS"));
+          return div().flex_1().min_w(0).child(hov("hov-figure", fig, this.view === "cost" ? "COST BY AGENT" : "TOKENS BY AGENT", tips.figure));
+        })()))
       .child(h_flex().border_t(2).border_color(fg)
         .child(cell(String(rows.length), "AGENTS", false, false, tips.agents))
         .child(cell(loading ? "…" : `${cachePct}%`, "CACHE", false, false, tips.cache))
