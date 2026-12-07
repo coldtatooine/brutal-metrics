@@ -170,7 +170,7 @@ Your own layout stays as it is. Press `ctrl-shift-l` to switch back.
   Claude, Codex with Codex, Grok with Grok, Antigravity with Antigravity. The kind comes from what the agent reports to Herdr.
 - The panel shows each session's login email. Keep that in mind before you
   share a screenshot.
-- Message events only cover messages that reached a Claude Code or Codex agent
+- Message events only cover messages that reached a Claude Code, Codex, Grok Build or Antigravity agent
   and were written to its transcript or rollout. These are not seen: messages to other programs, sends that never arrived
   (an agent starting up or blocked), and text typed without an hc tag
   (including with `notes = false` in hc's config). A tag pasted by hand counts
@@ -184,7 +184,7 @@ rebuild the layout from scratch.
 
 `python -I tests/test_providers.py` checks the Grok Build and Antigravity providers on synthetic data (cached input taken out of Grok's input, cost ticks, missing `signals.json`, hc events, sub-agents skipped).
 
-`python -I tests/test_collect.py` runs the collector on a synthetic Claude session and Codex thread and compares it with `tests/fixtures/collect_golden.json`, so a change in how an agent is read shows up as a diff.
+`python -I tests/test_collect.py` runs the collector on a synthetic Claude session and Codex thread (the Grok Build and Antigravity providers have their own, `tests/test_providers.py`) and compares it with `tests/fixtures/collect_golden.json`, so a change in how an agent is read shows up as a diff.
 
 `node --test tests/model.test.mjs tests/flow.test.mjs` covers `mods/agent-metrics/model.js` (formatting,
 window, cost, turns left, pairing terminals with sessions, the detail dialog's rows), `scope.js`, and the
