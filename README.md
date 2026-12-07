@@ -9,8 +9,8 @@ use (Codex), and how full its context window is. No financial cost is shown.
 ## Features
 
 - **Summary box** at the top of the panel, in compact cells (value over label):
-  - the tokens of the space, with **SESSION**, **LAST TURN** and **COST** tabs, and the account each session
-    runs as;
+  - the tokens of the space, with **SESSION**, **LAST TURN** and **COST** tabs, and an info icon (top right) whose hover lists the accounts
+    the sessions run as, so a screenshot of the panel carries no email;
   - `AGENTS` and `CACHE` (cache reads as a share of all input
     tokens), all summed over the space;
   - `CTX MAX`, the fullest context window among the agents (tinted from 80%);
@@ -62,7 +62,7 @@ Your own layout stays as it is. Press `ctrl-shift-l` to switch back.
 
 - A **play/pause** button beside the tabs cycles SESSION, LAST TURN and COST every 8 s; a click on a
   tab while it plays shows that tab for a full turn of the timer.
-- A **SCOPE** row under the account names picks the agents shown, in both the Metrics and the Flow tabs (one shared switch, the Flow tab has its own row of buttons): **SPACE** (the shown space, the
+- A **SCOPE** row at the bottom of the summary picks the agents shown, in both the Metrics and the Flow tabs (one shared switch, the Flow tab has its own row of buttons): **SPACE** (the shown space, the
   default), **PROJECT** (every agent, in any space, whose folder is the focused terminal's)
   or **ALL**.
 - Nothing reads zero until the collector has answered once: the numbers show `…`, cards say

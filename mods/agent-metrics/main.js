@@ -205,7 +205,11 @@ export default class AgentMetrics extends View {
         .child(div().flex_1().min_w(0).truncate().text_size(11).font_family(MONO).font_black().text_color(fg)
           .when(loading, (el) => el.loop("opacity", { from: 0.35, to: 1, period: 1200 })).child(headline))
         .when(hot, (el) => el.child(div().px(6).bg(fg).text_size(11).font_family(MONO).font_black().text_color(bg).loop("opacity", { from: 0.25, to: 1, period: 650 }).child(`${needs} NEEDS YOU`)))
-        .when(!hot && waiting > 0, (el) => el.child(div().px(6).border(2).border_color(fg).text_size(11).font_family(MONO).font_black().text_color(fg).loop("opacity", { from: 0.4, to: 1, period: 1500 }).child(`${waiting} WAITING`))))
+        .when(!hot && waiting > 0, (el) => el.child(div().px(6).border(2).border_color(fg).text_size(11).font_family(MONO).font_black().text_color(fg).loop("opacity", { from: 0.4, to: 1, period: 1500 }).child(`${waiting} WAITING`)))
+        // Accounts: shown on hover only, so a screenshot of the panel carries no email.
+        .child(hov("hov-accounts", div().id("accounts-info").flex_none().w(16).h(16).flex().items_center().justify_center().cursor_pointer().text_color(fg)
+          .child(svg("mods/agent-metrics/info.svg").size(14)), accounts.length > 1 ? `${accounts.length} ACCOUNTS` : "ACCOUNT",
+          (accounts.length ? accounts : [{ name: "?", n: 0 }]).map((x) => [x.name, [x.org, x.n ? `×${x.n}` : null].filter(Boolean).join(" ")]))))
       .child(h_flex().px(10).pt(6).pb(2).gap(6)
         .children([["total", "SESSION"], ["turn", "LAST TURN"], ["cost", "COST"]].map(([k, label]) => {
           const on = this.view === k;
@@ -239,11 +243,6 @@ export default class AgentMetrics extends View {
         .child(cell(loading ? "…" : String(cfg.plugins), "PLUGINS", false, false, tips.plugins))
         .child(cell(loading ? "…" : String(cfg.mcp), "MCP", false, false, tips.mcp))
         .child(cell(loading ? "…" : String(cfg.hooks), "HOOKS", true, false, tips.hooks)))
-      .child(h_flex().border_t(2).border_color(fg).px(10).py(5).gap(8).items_start()
-        .child(div().flex_none().text_size(10).font_family(MONO).font_bold().text_color(fg).child(accounts.length > 1 ? `${accounts.length} CONTAS` : (accounts[0]?.org ?? "CONTA").toUpperCase()))
-        .child(v_flex().flex_1().min_w(0)
-          .children((accounts.length ? accounts : [{ name: "?" }]).map((x) =>
-            div().truncate().text_size(11).font_family(MONO).font_black().text_color(fg).child(accounts.length > 1 ? `${x.name} ×${x.n}` : x.name)))))
       .child(h_flex().border_t(2).border_color(fg).px(10).py(5).gap(6).items_center()
         .child(div().flex_none().text_size(9).font_family(MONO).font_bold().text_color(fg).child("SCOPE"))
         .children(SCOPES.map(([k, label, tip]) => {
@@ -262,7 +261,7 @@ export default class AgentMetrics extends View {
     const t = theme(), MONO = "JetBrains Mono";
     const d = shared(DETAIL_KEY)?.by?.[this.addr] ?? null;
     const a = agents().find((x) => x.address === this.addr), term = terminals().find((x) => x.address === this.addr);
-    const name = String(term?.name || a?.title || this.addr).toUpperCase();
+    const name = String(panes().find((p) => p.terminal === this.addr)?.name || term?.name || a?.title || this.addr).toUpperCase();
     const status = a?.status ?? term?.status ?? "idle";
     const close = () => { try { closeOverlay(blockProps().overlay); } catch (e) { /* already gone */ } };
     const btn = (id, label, tip, fn, primary) => div().id(id).flex_none().px(10).h(26).flex().items_center().cursor_pointer()
@@ -305,6 +304,8 @@ export default class AgentMetrics extends View {
     // Scope: the shown space, every agent whose folder is the focused terminal's folder (any space), or all agents.
     const scope = shared(SCOPE_KEY) ?? "space";
     const paneDir = Object.fromEntries(panes().map((p) => [p.terminal, p.cwd]));
+    // A name someone gave the pane (pane.rename) comes before the terminal's name and the agent's title.
+    const paneName = (addr) => panes().find((p) => p.terminal === addr)?.name || null;
     const projectDir = normDir(focused()?.cwd ?? space?.folder);
     const top = agents().filter((a) => inScope(scope, { spaceId: space?.id, projectDir, agentSpace: a.space, agentDir: normDir(paneDir[a.address] ?? terminals().find((x) => x.address === a.address)?.cwd) }));
     const list = [];
@@ -318,14 +319,14 @@ export default class AgentMetrics extends View {
     const walk = (addr, depth) => {
       for (const x of all.filter((x) => x.parent === addr && x.state === "live" && !placed.has(x.address))) {
         placed.add(x.address);
-        list.push({ address: x.address, status: x.status, focused: false, depth, name: x.name });
+        list.push({ address: x.address, status: x.status, focused: false, depth, name: paneName(x.address) || x.name });
         walk(x.address, depth + 1);
       }
     };
     for (const a of top) {
       if (nested.has(a.address) || placed.has(a.address)) continue;
       placed.add(a.address);
-      list.push({ address: a.address, status: a.status, focused: a.focused, depth: 0, name: all.find((x) => x.address === a.address)?.name || a.title || a.address });
+      list.push({ address: a.address, status: a.status, focused: a.focused, depth: 0, name: paneName(a.address) || all.find((x) => x.address === a.address)?.name || a.title || a.address });
       walk(a.address, 1);
     }
     const sess = this.match(list);
