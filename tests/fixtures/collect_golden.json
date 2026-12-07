@@ -1,0 +1,169 @@
+{
+ "cursor": "2",
+ "events": [
+  {
+   "from": "t1a",
+   "from_name": "orch",
+   "id": "11111111-2222-3333-4444-555555555555:u3",
+   "kind": "send",
+   "seq": 1,
+   "summary": "please review the diff",
+   "to": null,
+   "to_session": "11111111-2222-3333-4444-555555555555",
+   "ts": 1700000003000
+  },
+  {
+   "from": "t2b",
+   "from_name": null,
+   "id": "99999999-aaaa-bbbb-cccc-dddddddddddd:r1",
+   "kind": "send",
+   "seq": 2,
+   "summary": "ping from peer",
+   "to": null,
+   "to_session": "99999999-aaaa-bbbb-cccc-dddddddddddd",
+   "ts": 1700000005000
+  }
+ ],
+ "sessions": [
+  {
+   "account": {
+    "approx": true,
+    "email": "dev@example.test",
+    "kind": "login",
+    "label": null,
+    "org": "ORG",
+    "source": "<BASE>/other/.claude.json"
+   },
+   "agent": "claude",
+   "base": 130,
+   "by_model": {
+    "claude-haiku-5-5@long": [
+     120000,
+     7,
+     0,
+     0,
+     0
+    ],
+    "claude-sonnet-5-5": [
+     13,
+     13,
+     230,
+     20,
+     0
+    ]
+   },
+   "cache_read": 230,
+   "cache_write": 20,
+   "config": {
+    "hooks": [
+     "<BASE>/other/.claude/settings.json|Stop|0|0"
+    ],
+    "mcp": [
+     "srv"
+    ],
+    "plugins": [
+     "a@m"
+    ]
+   },
+   "ctx": 120000,
+   "cwd": "/work/proj",
+   "hist": [
+    130,
+    133,
+    120000
+   ],
+   "in": 120013,
+   "model": "claude-haiku-5-5",
+   "out": 20,
+   "pid": 4242,
+   "session": "11111111-2222-3333-4444-555555555555",
+   "started": 1700000000000,
+   "title": "Renamed",
+   "tool": "Edit main.js",
+   "tools": 2,
+   "turn": {
+    "by": {
+     "claude-haiku-5-5@long": [
+      120000,
+      7,
+      0,
+      0,
+      0
+     ]
+    },
+    "cr": 0,
+    "cw": 0,
+    "in": 120000,
+    "out": 7
+   },
+   "turns": 3
+  },
+  {
+   "account": {
+    "email": null,
+    "kind": "plan",
+    "label": "CHATGPT PLUS",
+    "org": "OPENAI"
+   },
+   "agent": "codex",
+   "base": 1000,
+   "by_model": {
+    "gpt-5.5": [
+     1100,
+     120,
+     1900,
+     0
+    ]
+   },
+   "cache_key": "codex:rollout-2026-01-01T00-00-00-99999999-aaaa-bbbb-cccc-dddddddddddd.jsonl",
+   "cache_read": 1900,
+   "cache_write": 0,
+   "config": {
+    "hooks": [],
+    "mcp": [
+     "codex:docs"
+    ],
+    "plugins": [
+     "codex:p1"
+    ]
+   },
+   "ctx": 2070,
+   "cwd": "/work/proj",
+   "hist": [
+    1050,
+    2070
+   ],
+   "in": 1100,
+   "model": "gpt-5.5",
+   "out": 120,
+   "pid": null,
+   "plan": {
+    "resets": 1,
+    "type": "plus",
+    "used": 12.5,
+    "window_min": 300
+   },
+   "session": "99999999-aaaa-bbbb-cccc-dddddddddddd",
+   "started": 1700000000000,
+   "title": "Codex thread",
+   "tool": "shell ls -la",
+   "tools": 1,
+   "turn": {
+    "by": {
+     "gpt-5.5": [
+      500,
+      70,
+      1500,
+      0
+     ]
+    },
+    "cr": 1500,
+    "cw": 0,
+    "in": 500,
+    "out": 70
+   },
+   "turns": 2,
+   "window": 258400
+  }
+ ]
+}

@@ -22,6 +22,7 @@ test("window is inferred: over 200k means 1M; a reported window wins", () => {
 test("kindOfApp and isCodex", () => {
   assert.equal(M.kindOfApp("claude-code"), "claude");
   assert.equal(M.kindOfApp("codex"), "codex");
+  assert.equal(M.kindOfApp("grok"), "grok");
   assert.equal(M.kindOfApp("pi"), null);
   assert.equal(M.isCodex({ agent: "codex" }), true);
   assert.equal(M.isCodex({}), false);
@@ -105,4 +106,29 @@ test("last resort: the newest unused session in the same folder", () => {
   ];
   const out = M.matchSessions(sessions, [{ address: "t1", depth: 0 }], ctx({ folderOf: () => "/p" }));
   assert.equal(out.t1.session, "new");
+});
+
+test("kindInfo: every agent kind has a name and a logo that exists", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const root = path.resolve(import.meta.dirname, "..");
+  for (const kind of ["claude", "codex", "grok", "antigravity"]) {
+    const k = M.kindInfo(kind);
+    assert.ok(k.name, kind);
+    assert.ok(fs.existsSync(path.join(root, k.icon.replace(/^mods\//, "mods/"))), `${kind} logo file ${k.icon}`);
+  }
+  assert.equal(M.kindInfo("claude").tint, null);   // own colors: drawn as an image
+  assert.ok(M.kindInfo("grok").tint);              // one color (currentColor): drawn as a tinted svg
+  assert.equal(M.kindOfApp("antigravity"), "antigravity");
+  assert.equal(M.kindOfApp("agy"), "antigravity");
+  assert.equal(M.kindInfo(null), null);
+  assert.equal(M.kindInfo("pi"), null);
+});
+
+test("sessionCost: the agent's own cost, the Claude table, or none", () => {
+  assert.deepEqual(M.sessionCost({ agent: "grok", cost_usd: 0.5, by_model: {} }), { usd: 0.5, estimated: false });
+  assert.equal(M.sessionCost({ agent: "codex", by_model: {} }), null);
+  assert.equal(M.sessionCost({ agent: "antigravity", by_model: {} }), null);
+  assert.equal(M.sessionCost({ agent: "claude", by_model: { "claude-sonnet-5-5": [1_000_000, 0, 0, 0, 0] } }).estimated, false);
+  assert.equal(M.sessionCost(null), null);
 });

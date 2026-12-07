@@ -36,8 +36,17 @@ export const WARN = 0.6, HIGH = 0.8;
 export const windowOf = (ctx) => (ctx > 200_000 ? 1_000_000 : 200_000);
 // A session's window: Codex reports its own; Claude's is inferred from the context size.
 export const winOf = (s) => s?.window || windowOf(s?.ctx ?? 0);
-// Which agent a session or a terminal is: "claude", "codex", or null when the terminal doesn't say.
-export const kindOfApp = (app) => (/codex/i.test(app ?? "") ? "codex" : /claude/i.test(app ?? "") ? "claude" : null);
+// Which agent a session or a terminal is: "claude", "codex", "grok", or null when the terminal doesn't say.
+export const kindOfApp = (app) => (/codex/i.test(app ?? "") ? "codex" : /claude/i.test(app ?? "") ? "claude" : /grok/i.test(app ?? "") ? "grok" : /antigravity|^agy$/i.test(app ?? "") ? "antigravity" : null);
+// How an agent kind is shown: its name (tooltip) and logo (the SVGs Herdr ships in ~/.config/herdr-app/icons).
+// `tint` is a color for a one-color logo drawn with currentColor; a logo with its own colors has none.
+export const KINDS = {
+  claude: { name: "Claude Code", icon: "mods/agent-metrics/kind-claude.svg", tint: null },
+  codex: { name: "Codex", icon: "mods/agent-metrics/kind-codex.svg", tint: "#e8eef2" },
+  grok: { name: "Grok Build", icon: "mods/agent-metrics/kind-grok.svg", tint: "#adc1cc" },
+  antigravity: { name: "Antigravity", icon: "mods/agent-metrics/kind-antigravity.svg", tint: null },
+};
+export const kindInfo = (kind) => KINDS[kind] ?? null;
 export const isCodex = (s) => s?.agent === "codex";
 
 export const fmt = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n));
@@ -73,6 +82,13 @@ export function costOf(by) {
     usd += (i * p[0] + o * p[1] + cr * p[2] + w5 * p[3] + w1 * p[4]) / 1e6;
   }
   return { usd, estimated };
+}
+// USD of a whole session, or null when no price applies. An agent that reports its own cost (Grok: cost_usd) is
+// trusted; Claude is priced from the table; Codex (a plan) and Antigravity (no price published) have none.
+export function sessionCost(s) {
+  if (!s) return null;
+  if (s.cost_usd != null) return { usd: s.cost_usd, estimated: false };
+  return (s.agent ?? "claude") === "claude" ? costOf(s.by_model) : null;
 }
 export const moneyOf = (usd, estimated) => (estimated ? "~" : "") + money(usd);
 export const costTip = (estimated) => COST_TIP + (estimated ? ". Estimated: a model here has no list price in the table, so its family's price is used" : "");

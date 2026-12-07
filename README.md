@@ -1,7 +1,7 @@
 # Brutal Metrics
 
 A [Herdr](https://herdr.dev) layout with a brutalist metrics panel. It shows
-what each Claude Code or Codex agent in a space is doing: tokens, cache, plan
+what each Claude Code, Codex, Grok Build or Antigravity agent in a space is doing: tokens, cache, plan
 use (Codex), and how full its context window is. No financial cost is shown.
 
 ![Brutal Metrics](preview.png)
@@ -16,7 +16,7 @@ use (Codex), and how full its context window is. No financial cost is shown.
   - `CTX MAX`, the fullest context window among the agents (tinted from 80%);
   - `PLUGINS`, `MCP` and `HOOKS`, the configured items across the agents.
 - **One card per agent**, with sub-agents nested under it:
-  - a `CLAUDE` or `CODEX` tag;
+  - the logo of its agent (Claude Code, Codex, Grok Build or Antigravity) above the terminal code, with the name and model on hover;
   - a thin 24-segment context bar split into base (system prompt, tools,
     MCP), conversation and free space;
   - the context size against the window size, the cache hit rate, an
@@ -107,10 +107,11 @@ Your own layout stays as it is. Press `ctrl-shift-l` to switch back.
     `DISTRO = "Ubuntu"` in `mods/agent-metrics/main.js`, so edit that if
     yours has another name.
   - On other systems it runs with `python3`.
-- **Claude Code** or **Codex CLI**: other agents appear but show `NO DATA`.
+- **Claude Code**, **Codex CLI**, **Grok Build** or **Antigravity CLI** (`agy`): other agents appear but show `NO DATA`.
   Codex is found next to Claude's folder (`~/.codex` beside `~/.claude`, on
   Windows or in WSL). Only threads started in the last 7 days and active in
-  the last 2 are read.
+  the last 2 are read. Grok Build (`~/.grok`) and Antigravity (`~/.gemini`) homes
+  are found the same way, beside `~/.claude`; `GROK_HOME` is also honored.
 
 ## What it reads and runs
 
@@ -128,6 +129,17 @@ Your own layout stays as it is. Press `ctrl-shift-l` to switch back.
   - `session_index.jsonl` for thread names, and `config.toml` and
     `hooks.json` to count plugins, MCP servers and hooks. It never reads
     `auth.json`. The account shown is the plan type from the rollout.
+- It reads these Grok Build files, without changing them: in
+  `~/.grok/sessions/<folder>/<id>/`, `summary.json` (folder, model, title),
+  `updates.jsonl` (usage and cost per turn, tools, hc messages) and `signals.json`
+  (context in use and window; it only appears after a turn has ended, so a new
+  session shows no context yet); plus `config.toml` and `hooks/*.json`. Its cost is
+  the one the agent reports, not a price table. Never `auth.json` or the chat history.
+- It reads these Antigravity files, without changing them: `conversation_summaries.db`
+  (title, folder, sub-agent link) and `brain/<id>/.system_generated/logs/transcript_full.jsonl`
+  (model, tokens and tools per step, hc messages). Antigravity publishes no price and no
+  context window: the cost shows `—` and the window is estimated from use. Sub-agent
+  conversations are not listed. Never the OAuth token or the conversation database.
 
   From the same transcripts and rollouts it also picks up the messages agents send each
   other with `hc send`. Each one arrives as a line starting with
@@ -155,7 +167,7 @@ Your own layout stays as it is. Press `ctrl-shift-l` to switch back.
 - Codex on a ChatGPT plan: its card shows the share of the plan's rate limit used
   in place of the token figure.
 - A terminal is paired only with a session of its own kind: Claude with
-  Claude, Codex with Codex. The kind comes from what the agent reports to Herdr.
+  Claude, Codex with Codex, Grok with Grok, Antigravity with Antigravity. The kind comes from what the agent reports to Herdr.
 - The panel shows each session's login email. Keep that in mind before you
   share a screenshot.
 - Message events only cover messages that reached a Claude Code or Codex agent
@@ -169,6 +181,10 @@ See [RECIPE.md](RECIPE.md) for the full spec, which an agent can use to
 rebuild the layout from scratch.
 
 ## Tests
+
+`python -I tests/test_providers.py` checks the Grok Build and Antigravity providers on synthetic data (cached input taken out of Grok's input, cost ticks, missing `signals.json`, hc events, sub-agents skipped).
+
+`python -I tests/test_collect.py` runs the collector on a synthetic Claude session and Codex thread and compares it with `tests/fixtures/collect_golden.json`, so a change in how an agent is read shows up as a diff.
 
 `node --test tests/model.test.mjs tests/flow.test.mjs` covers `mods/agent-metrics/model.js` (formatting,
 window, cost, turns left, pairing terminals with sessions, the detail dialog's rows), `scope.js`, and the

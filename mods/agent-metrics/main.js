@@ -1,11 +1,11 @@
 // Per-agent usage metrics for the selected space: context, tokens, cache, and a blink
 // for agents that need a human (blocked) or are waiting on other agents.
 // Data: Claude Code transcripts and Codex rollouts, read in WSL by collect.py. Read-only; no network.
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, HoverCard } from "gpui-base";
 import { avatar, animated } from "./avatar.js";
 import { SCOPE_KEY, SCOPES, normDir, inScope } from "./scope.js";
-import { HIGH, detailOf, detailRows, winOf, kindOfApp, isCodex, fmt, moneyOf, costTip, costOf, acctName, acctKey, turnOf, wslPath, turnsLeft, age, normPath, matchSessions } from "./model.js";
+import { HIGH, detailOf, detailRows, winOf, kindOfApp, kindInfo, isCodex, fmt, moneyOf, costTip, sessionCost, acctName, acctKey, turnOf, wslPath, turnsLeft, age, normPath, matchSessions } from "./model.js";
 import { spaces, agents, terminals, panes, focused, exec, hc, appHome, home, window, theme, run, shared, setShared, settings, props as blockProps, openOverlay, closeOverlay } from "herdr";
 
 // Feed for the Flow tab (agent-flow): the collector's message events, `to` resolved here by match().
@@ -46,6 +46,14 @@ function rainbowEdge(tick) {
 }
 
 // Opens the detail dialog of one agent (the same mod, role "detail"; the Flow tab opens it too).
+// The logo of an agent kind (Claude Code, Codex, Grok Build) at `px`; null when the kind is unknown.
+// A logo with its own colors is an image; a one-color one is an svg drawn in its tint.
+const kindLogo = (kind, px) => {
+  const k = kindInfo(kind);
+  if (!k) return null;
+  return k.tint ? svg(k.icon).size(px).flex_none().text_color(k.tint) : image(k.icon).size(px).flex_none();
+};
+
 const openDetail = (address) => openOverlay({ mod: "agent-metrics", kind: "dialog", props: { role: "detail", address }, width: 560, height: 600 });
 
 export default class AgentMetrics extends View {
@@ -166,8 +174,6 @@ export default class AgentMetrics extends View {
   // Brutalist summary: big mono numbers, thick borders, solid blocks. Turns red and blinks when someone is needed.
   hero(t, { space, rows, loading, tips, headline, totalTok, totalUsd, totalEst, cachePct, ctxPct, cfg, needs, waiting, accounts }) {
     const MONO = "JetBrains Mono";
-    // Agent-kind tag: Claude's brand orange, muted; a cool light silver for Codex (the palette's #adc1cc).
-    const KIND_CLAUDE = "#c9744f", KIND_CODEX = "#adc1cc";
     const ACCT = "#7f8f9a"; // account tag: a cool, dim slate between the palette's #7a8076 and #95a7a7
     const hot = needs > 0;
     // Palette grays from the reference still; rust (#95553a) when someone is needed.
@@ -272,7 +278,7 @@ export default class AgentMetrics extends View {
     return v_flex().id("detail-root").size_full().bg(t.surface).p(16).gap(10)
       .child(h_flex().items_center().gap(8)
         .child(div().flex_1().min_w(0).truncate().text_size(16).font_family(MONO).font_black().text_color(t.foreground).child(name))
-        .when(Boolean(d), (el) => el.child(div().flex_none().text_size(10).font_family(MONO).font_bold().text_color(d.kind === "codex" ? "#adc1cc" : "#c9744f").child(String(d.kind).toUpperCase())))
+        .when(Boolean(d && kindInfo(d.kind)), (el) => el.child(div().id("detail-kind").flex_none().tooltip(kindInfo(d.kind).name).child(kindLogo(d.kind, 18))))
         .child(div().flex_none().px(6).h(18).flex().items_center().text_size(10.5).font_family(MONO).font_black().border(2).border_color(c).text_color(c).child(String(status).toUpperCase())))
       .when(Boolean(d?.title), (el) => el.child(div().truncate().text_size(11).font_family(MONO).text_color(t.muted).child(d.title)))
       .when(!d, (el) => el.child(div().text_size(12).font_family(MONO).text_color(t.dim).child("No collector data for this agent yet.")))
@@ -330,9 +336,9 @@ export default class AgentMetrics extends View {
       const s = sess[a.address];
       const u = this.view === "turn" ? turnOf(s) : s;
       const kind = s?.agent ?? kindOfApp(agents().find((x) => x.address === a.address)?.app);
-      // Cost only in the COST tab. Codex runs on a ChatGPT plan: no price table applies (its card shows plan use).
-      const { usd, estimated: est } = this.view === "cost" && s && !isCodex(s) ? costOf(s.by_model) : { usd: 0, estimated: false };
-      return { a, name: a.name, kids, state, s, u, usd, est, kind };
+      // Cost only in the COST tab. No price applies to every agent (Codex runs on a plan: its card shows plan use).
+      const cost = this.view === "cost" && s ? sessionCost(s) : null;
+      return { a, name: a.name, kids, state, s, u, usd: cost?.usd ?? 0, est: cost?.estimated ?? false, priced: Boolean(cost), kind };
     });
 
     // Accounts in this space, from each agent's own session; most used first.
@@ -362,8 +368,6 @@ export default class AgentMetrics extends View {
     const color = { blocked: t.blocked, waiting: t.accent, working: t.working, done: t.done, idle: t.dim };
     // Brutalist rows: square blocks, 2px borders, mono caps, a solid status stamp, a chunky segmented bar.
     const MONO = "JetBrains Mono";
-    // Agent-kind tag: Claude's brand orange, muted; a cool light silver for Codex (the palette's #adc1cc).
-    const KIND_CLAUDE = "#c9744f", KIND_CODEX = "#adc1cc";
     const ACCT = "#7f8f9a"; // account tag: a cool, dim slate between the palette's #7a8076 and #95a7a7
     const label = (r) => r.state === "blocked" ? "NEEDS YOU"
       : r.state === "waiting" ? `WAITING ${r.kids.length}`
@@ -444,12 +448,11 @@ export default class AgentMetrics extends View {
         .child(v_flex().flex_none().self_stretch().w(r.a.depth > 0 ? 46 : 60).pl(2).items_center().pb(4).bg(t.chrome).border_r(2).border_color(hot ? c : t.border)
           .child(div().flex_1().flex().items_center().justify_center()
             .child(avatar(r.a.address, r.a.depth > 0 ? 4 : 5, r.state, this.tick)))
-          // which agent this is: CLAUDE or CODEX, small and dim, just above the terminal code;
+          // which agent this is: its logo (Claude Code, Codex or Grok Build), just above the terminal code;
           // nothing when neither the session nor the terminal says
-          .when(Boolean(r.kind), (el) => el.child(div().id(`kind-${r.a.address}`).flex_none()
-            .text_size(r.a.depth > 0 ? 7.5 : 8).font_family(MONO).font_bold().text_color(r.kind === "codex" ? KIND_CODEX : KIND_CLAUDE)
-            .tooltip(r.kind === "codex" ? `Codex${s?.model ? " · " + s.model : ""}` : `Claude Code${s?.model ? " · " + s.model : ""}`)
-            .child(r.kind.toUpperCase())))
+          .when(Boolean(kindInfo(r.kind)), (el) => el.child(div().id(`kind-${r.a.address}`).flex_none().mb(2)
+            .tooltip(`${kindInfo(r.kind).name}${s?.model ? " · " + s.model : ""}`)
+            .child(kindLogo(r.kind, r.a.depth > 0 ? 11 : 14))))
           // terminal code (hc address), pinned to the bottom of the avatar column
           // click: open (focus) this agent's terminal; sub-agents without a pane get one
           .child(div().id(`term-${r.a.address}`).flex_none().px(3).cursor_pointer()
@@ -475,7 +478,7 @@ export default class AgentMetrics extends View {
             .when(Boolean(s), (el) => {
               // Narrow panels: context and the right-hand figure always show; the secondary items give way first,
               // elapsed time, then turns left, then cache (estimated mono widths against the room).
-              const ctxTxt = `${fmt(ctx)}/${fmt(win)}`, rightTxt = isCodex(s) ? (planPct === null ? "—" : `${planPct}%`) : this.view === "cost" ? moneyOf(r.usd, r.est) : fmt(r.u.in + r.u.out + r.u.cache_write);
+              const ctxTxt = `${fmt(ctx)}/${fmt(win)}`, rightTxt = isCodex(s) ? (planPct === null ? "—" : `${planPct}%`) : this.view === "cost" ? (r.priced ? moneyOf(r.usd, r.est) : "—") : fmt(r.u.in + r.u.out + r.u.cache_write);
               const extras = [
                 { txt: `⚡${cache}%`, el: div().flex_none().child(`⚡${cache}%`) },
                 left !== null && { txt: `~${left > 99 ? "99+" : left}T`, el: div().flex_none().text_color(left <= 10 ? "#b09270" : t.muted).font_bold().child(`~${left > 99 ? "99+" : left}T`) },
@@ -489,7 +492,7 @@ export default class AgentMetrics extends View {
               .child(div().flex_none().font_bold().text_color(pct >= HIGH ? t.blocked : ink).child(ctxTxt))
               .child(h_flex().flex_1().min_w(0).gap(8).items_baseline().overflow_hidden().children(keep.map((x) => x.el)))
               .when(!isCodex(s), (e) => e.child(div().flex_none().id(`tok-${r.a.address}`).text_size(15).font_black().text_color(t.foreground)
-                .tooltip(this.view === "cost" ? costTip(r.est) : "Tokens (input + output + cache writes) of the selected view").child(rightTxt)))
+                .tooltip(this.view === "cost" ? (r.priced ? costTip(r.est) : "No price for this agent: it reports no cost") : "Tokens (input + output + cache writes) of the selected view").child(rightTxt)))
               .when(isCodex(s), (e) => e.child(div().flex_none().id(`plan-${r.a.address}`).text_size(15).font_black().text_color(planPct >= 80 ? t.blocked : t.foreground)
                 .tooltip(`${plan?.type ? plan.type.toUpperCase() + " plan" : "Plan"}: ${planPct ?? "?"}% of the ${plan?.window_min ? Math.round(plan.window_min / 1440) + "-day" : ""} limit used`)
                 .child(planPct === null ? "—" : `${planPct}%`)));
@@ -515,7 +518,7 @@ export default class AgentMetrics extends View {
     const tokOf = (r) => (r.u ? r.u.in + r.u.out + r.u.cache_write : 0);
     const costView = this.view === "cost";
     const tips = loading ? {} : {
-      figure: rows.filter((r) => r.s && !(costView && isCodex(r.s))).sort((x, y) => (costView ? y.usd - x.usd : tokOf(y) - tokOf(x)))
+      figure: rows.filter((r) => r.s && !(costView && !r.priced)).sort((x, y) => (costView ? y.usd - x.usd : tokOf(y) - tokOf(x)))
         .map((r) => [nm(r), costView ? moneyOf(r.usd, r.est) : fmt(tokOf(r))]),
       agents: rows.map((r) => [nm(r), label(r)]),
       cache: cs.map((r) => [nm(r), `${Math.round((r.u.cache_read / Math.max(1, r.u.in + r.u.cache_read + r.u.cache_write)) * 100)}%`]),
